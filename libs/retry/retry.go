@@ -119,6 +119,21 @@ func IsTransientRead(ctx context.Context, err error) bool {
 	})
 }
 
+// oauthTokenStatuses are the transient statuses the SDK's refresh client reports as an apierr
+// sentinel instead of an HTTP error.
+var oauthTokenStatuses = []int{http.StatusTooManyRequests, http.StatusInternalServerError, http.StatusServiceUnavailable, http.StatusGatewayTimeout}
+
+// OAuthTokenStatus returns the HTTP status of a transient OAuth token failure that the SDK reports as
+// an apierr sentinel (see tokenError in the SDK's config package), not as an HTTP error.
+func OAuthTokenStatus(err error) (int, bool) {
+	for _, status := range oauthTokenStatuses {
+		if sentinel, ok := apierr.ByStatusCode(status); ok && errors.Is(err, sentinel) {
+			return status, true
+		}
+	}
+	return 0, false
+}
+
 // With retries fn while check returns true for the error, up to MaxRetries times.
 //
 // A read's fn makes its calls with the context it is given: that context tells

@@ -36,9 +36,6 @@ type LogDiagData struct {
 	FirstErrorSummary string
 	FirstErrorID      diag.ID
 
-	// Cause of the first error diagnostic logged, nil if it had none.
-	FirstErrorCause error
-
 	// Causes of all error diagnostics logged, including nil causes.
 	ErrorCauses []error
 }
@@ -154,16 +151,6 @@ func GetFirstErrorID(ctx context.Context) diag.ID {
 	return val.FirstErrorID
 }
 
-// GetFirstErrorCause returns the error the first error diagnostic was made from, or nil if no error
-// was logged or the first one was made from a message.
-func GetFirstErrorCause(ctx context.Context) error {
-	val := read(ctx)
-	val.mu.Lock()
-	defer val.mu.Unlock()
-
-	return val.FirstErrorCause
-}
-
 // GetErrorCauses returns the causes of all error diagnostics logged.
 func GetErrorCauses(ctx context.Context) []error {
 	val := read(ctx)
@@ -185,7 +172,6 @@ func LogDiag(ctx context.Context, d diag.Diagnostic) {
 		if val.FirstErrorSummary == "" {
 			val.FirstErrorSummary = d.Summary
 			val.FirstErrorID = d.ID
-			val.FirstErrorCause = d.Cause
 		}
 	case diag.Warning:
 		val.Warnings += 1
