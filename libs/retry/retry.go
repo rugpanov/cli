@@ -14,6 +14,7 @@ import (
 
 	"github.com/databricks/cli/libs/diag"
 	"github.com/databricks/cli/libs/env"
+	"github.com/databricks/cli/libs/httptransport"
 	"github.com/databricks/cli/libs/log"
 	"github.com/databricks/databricks-sdk-go/apierr"
 )
@@ -111,6 +112,11 @@ func IsTransientRead(ctx context.Context, err error) bool {
 	if IsTransient(ctx, err) {
 		return true
 	}
+	return IsTransientReadTransport(err)
+}
+
+// IsTransientReadTransport matches the transport failures the SDK does not retry on reads.
+func IsTransientReadTransport(err error) bool {
 	if _, ok := errors.AsType[*url.Error](err); !ok {
 		return false
 	}
@@ -119,12 +125,23 @@ func IsTransientRead(ctx context.Context, err error) bool {
 	})
 }
 
+// IsHTTP2StreamReset matches net/http's unexported http2StreamError.
+func IsHTTP2StreamReset(err error) bool {
+	return httptransport.IsStreamError(err)
+}
+
+// IsServiceStatus reports HTTP statuses that can indicate a transient service failure.
+func IsServiceStatus(status int) bool {
+	return status == http.StatusRequestTimeout || status == http.StatusTooManyRequests ||
+		(status >= http.StatusInternalServerError && status != http.StatusNotImplemented)
+}
+
 // oauthTokenStatuses are the transient statuses the SDK's refresh client reports as an apierr
 // sentinel instead of an HTTP error.
 var oauthTokenStatuses = []int{http.StatusTooManyRequests, http.StatusInternalServerError, http.StatusServiceUnavailable, http.StatusGatewayTimeout}
 
-// OAuthTokenStatus returns the HTTP status of a transient OAuth token failure that the SDK reports as
-// an apierr sentinel (see tokenError in the SDK's config package), not as an HTTP error.
+// OAuthTokenStatus matches any error unwrapping to a transient OAuth token sentinel from the SDK.
+// Callers must check *apierr.APIError first, since it may unwrap to a sentinel for a different status.
 func OAuthTokenStatus(err error) (int, bool) {
 	for _, status := range oauthTokenStatuses {
 		if sentinel, ok := apierr.ByStatusCode(status); ok && errors.Is(err, sentinel) {

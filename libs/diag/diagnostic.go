@@ -29,8 +29,8 @@ type Diagnostic struct {
 	// A diagnostic ID. Only used for select diagnostic messages.
 	ID ID
 
-	// Cause is the error the diagnostic was made from, nil for one made from a message. It keeps the
-	// error chain, so a caller can still tell an API error's status after the error is rendered.
+	// Cause is the error behind the diagnostic, if any. It keeps the error chain so a caller can
+	// still read an API error's status after the message is rendered.
 	Cause error
 }
 

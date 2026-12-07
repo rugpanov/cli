@@ -4,8 +4,7 @@ trace jq -c . result.json
 replace_ids.py
 
 title "A deploy that fails because the service does is SERVICE"
-# Enough faults to outlast the create's retries.
-fault.py "POST /api/2.2/jobs/create" 500 0 3 INTERNAL_ERROR
+fault.py "POST /api/2.2/jobs/create" 500 0 1 INTERNAL_ERROR
 trace musterr $CLI bundle deploy -t outage
 trace jq -c . result.json
 

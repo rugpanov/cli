@@ -39,6 +39,21 @@ func TestErrorClass(t *testing.T) {
 			want: errorClassService,
 		},
 		{
+			name: "quota exceeded",
+			err:  fmt.Errorf("creating cluster: %w", &apierr.APIError{StatusCode: 429, ErrorCode: "REQUEST_LIMIT_EXCEEDED"}),
+			want: errorClassUser,
+		},
+		{
+			name: "resource exhausted",
+			err:  &apierr.APIError{StatusCode: 429, ErrorCode: "RESOURCE_EXHAUSTED"},
+			want: errorClassService,
+		},
+		{
+			name: "core API rate limited",
+			err:  coreapierr.FromHTTPError(429, nil, nil),
+			want: errorClassService,
+		},
+		{
 			name: "rate limited by error code",
 			err:  &apierr.APIError{StatusCode: 429, ErrorCode: "TOO_MANY_REQUESTS"},
 			want: errorClassService,
@@ -102,6 +117,26 @@ func TestErrorClass(t *testing.T) {
 				Err: errors.New("http2: client connection lost"),
 			},
 			want: errorClassService,
+		},
+		{
+			name: "backend cancelled",
+			err:  &apierr.APIError{StatusCode: 499, ErrorCode: "CANCELLED"},
+			want: errorClassService,
+		},
+		{
+			name: "stream reset",
+			err:  fmt.Errorf("response body: %w", errors.New("stream error: stream ID 5; INTERNAL_ERROR; received from peer")),
+			want: errorClassService,
+		},
+		{
+			name: "unexpected EOF",
+			err:  &url.Error{Op: "Get", URL: "https://host.test", Err: errors.New("unexpected EOF")},
+			want: errorClassService,
+		},
+		{
+			name: "API error quoting stream reset",
+			err:  &apierr.APIError{StatusCode: 400, Message: "stream error: stream ID 5; INTERNAL_ERROR"},
+			want: errorClassUser,
 		},
 		{
 			name: "permission denied",

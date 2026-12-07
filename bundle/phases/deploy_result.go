@@ -32,7 +32,8 @@ type deployResult struct {
 // DATABRICKS_AUTO_DEPLOY_RESULT_FILE: {} on success, otherwise the failure's class. The caller defers
 // it, so it also runs while a panic unwinds; it reports a panic as SERVICE, because a panic is a CLI
 // bug rather than a problem with the bundle, and then re-panics. A missing file means the deploy
-// never got far enough to write it. retErr points at the command's error.
+// never got far enough to write it. retErr points at the command's error. Cancellation at the
+// approval prompt writes {} because it returns without error; non-interactive runners cannot reach it.
 func WriteDeployResultOnExit(ctx context.Context, retErr *error) {
 	path, _ := env.AutoDeployResultFile(ctx)
 	if r := recover(); r != nil {
@@ -99,21 +100,33 @@ func expandCauses(causes []error) []error {
 	return expanded
 }
 
-// errorClass reports SERVICE for API 5xx, 429 or 408 errors, SDK inactivity timeouts, and HTTP/2
-// lost connections. Other errors are USER because a wrong host, proxy or certificate can cause
+// errorClass reports SERVICE for API 5xx, 499, 429 or 408 errors, SDK inactivity timeouts, and
+// specific HTTP/2 and transport failures. Other errors are USER because a wrong host, proxy or certificate can cause
 // network failures too. When in doubt it says USER, because the runner shows the customer the
 // message of a USER failure and hides a SERVICE one. 501 is USER: the API is not enabled in the
 // workspace, which the customer can act on. A logdiag.UserError is USER too.
+// REQUEST_LIMIT_EXCEEDED at 429 is USER because the customer must address the quota.
 func errorClass(err error) string {
+	if err == nil {
+		return errorClassUser
+	}
 	if _, ok := errors.AsType[logdiag.UserError](err); ok {
 		return errorClassUser
 	}
-	if retry.IsInactivityTimeout(err) || retry.IsConnectionLost(err) {
-		return errorClassService
-	}
 	status, ok := apiStatus(err)
-	if ok && (status == http.StatusRequestTimeout || status == http.StatusTooManyRequests ||
-		(status >= http.StatusInternalServerError && status != http.StatusNotImplemented)) {
+	if ok {
+		if status == http.StatusTooManyRequests {
+			if _, sdkError := errors.AsType[*apierr.APIError](err); sdkError && errors.Is(err, apierr.ErrRequestLimitExceeded) {
+				return errorClassUser
+			}
+		}
+		if status == 499 || retry.IsServiceStatus(status) {
+			return errorClassService
+		}
+		return errorClassUser
+	}
+	if retry.IsInactivityTimeout(err) || retry.IsConnectionLost(err) ||
+		retry.IsHTTP2StreamReset(err) || retry.IsTransientReadTransport(err) {
 		return errorClassService
 	}
 	return errorClassUser

@@ -11,7 +11,6 @@ import (
 	"errors"
 	"io"
 	"net"
-	"net/http"
 	"time"
 
 	"github.com/databricks/cli/libs/cache"
@@ -185,12 +184,5 @@ func isTransientHTTPError(err error) bool {
 	if !ok || herr.Response == nil {
 		return false
 	}
-	switch herr.StatusCode {
-	case http.StatusRequestTimeout, http.StatusTooManyRequests:
-		return true
-	case http.StatusNotImplemented:
-		return false
-	default:
-		return herr.StatusCode >= 500
-	}
+	return retry.IsServiceStatus(herr.StatusCode)
 }
