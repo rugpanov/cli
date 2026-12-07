@@ -119,7 +119,7 @@ func TestErrorClass(t *testing.T) {
 			want: errorClassService,
 		},
 		{
-			name: "backend cancelled",
+			name: "backend canceled",
 			err:  &apierr.APIError{StatusCode: 499, ErrorCode: "CANCELLED"},
 			want: errorClassService,
 		},
