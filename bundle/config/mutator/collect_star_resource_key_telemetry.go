@@ -6,7 +6,6 @@ import (
 
 	"github.com/databricks/cli/bundle"
 	"github.com/databricks/cli/libs/diag"
-	"github.com/databricks/cli/libs/dyn"
 )
 
 // CollectStarResourceKeyTelemetry records in telemetry whether a resource key contains
@@ -23,15 +22,12 @@ func (*collectStarResourceKeyTelemetry) Name() string {
 }
 
 func (*collectStarResourceKeyTelemetry) Apply(_ context.Context, b *bundle.Bundle) diag.Diagnostics {
-	_, err := dyn.MapByPattern(
-		b.Config.Value(),
-		dyn.NewPattern(dyn.Key("resources"), dyn.AnyKey(), dyn.AnyKey()),
-		func(p dyn.Path, v dyn.Value) (dyn.Value, error) {
-			if strings.Contains(p[len(p)-1].Key(), "*") {
+	for _, group := range b.Config.Resources.AllResources() {
+		for name := range group.Resources {
+			if strings.Contains(name, "*") {
 				b.Telemetry.ResourceKeyHasStar = true
 			}
-			return v, nil
-		},
-	)
-	return diag.FromErr(err)
+		}
+	}
+	return nil
 }
