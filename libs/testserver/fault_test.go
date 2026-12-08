@@ -140,3 +140,20 @@ func TestServerFaultAfterHandlerKeepsTheHandlersEffect(t *testing.T) {
 
 	assert.Equal(t, int32(1), calls.Load())
 }
+
+func TestFaultRulesCut(t *testing.T) {
+	fr := testserver.NewFaultRules()
+	fr.SetCut("tok", "GET /foo", testserver.FaultTruncate, 0, 1, false, "")
+	fr.SetCut("tok", "GET /bar", testserver.FaultReset, 0, 1, false, "")
+
+	truncate := fr.Check("GET", "/foo", "tok", nil)
+	require.NotNil(t, truncate)
+	assert.Equal(t, testserver.FaultTruncate, truncate.Cut)
+	// The handler's response is what gets cut, so the handler runs.
+	assert.True(t, truncate.AfterHandler)
+
+	reset := fr.Check("GET", "/bar", "tok", nil)
+	require.NotNil(t, reset)
+	assert.Equal(t, testserver.FaultReset, reset.Cut)
+	assert.False(t, reset.AfterHandler)
+}

@@ -400,7 +400,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, handler HandlerFu
 		}
 	}
 
-	if fault != nil {
+	if fault != nil && fault.Cut == "" {
 		resp = EncodedResponse{
 			StatusCode: fault.StatusCode,
 			Body:       []byte(fault.Body),
@@ -412,6 +412,13 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, handler HandlerFu
 	// lands between this request and the client's next one.
 	if hook := s.hooks.check(r.Method, r.URL.Path, token); hook != nil {
 		s.sendHookRequest(r.Context(), token, hook)
+	}
+
+	if fault != nil && fault.Cut != "" {
+		if err := cutConnection(w, fault.Cut, resp); err != nil {
+			s.t.Errorf("Failed to cut the connection: %s", err)
+		}
+		return
 	}
 
 	maps.Copy(w.Header(), resp.Headers)

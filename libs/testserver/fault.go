@@ -28,7 +28,21 @@ type FaultRule struct {
 	// every upload through the same method+path, so the only way to target a
 	// single file's upload is by matching its multipart "path" form field.
 	bodyContains string
+
+	// Cut, if set, cuts the connection instead of answering with StatusCode and Body.
+	Cut FaultCut
 }
+
+// FaultCut is how a fault rule cuts the connection.
+type FaultCut string
+
+const (
+	// FaultReset closes the connection with a TCP reset, without an answer.
+	FaultReset FaultCut = "reset"
+	// FaultTruncate sends the handler's response with its body cut halfway and closes the
+	// connection. The handler always runs, since its response is what gets cut.
+	FaultTruncate FaultCut = "truncate"
+)
 
 // FaultRules holds the active fault injection rules for a test server.
 type FaultRules struct {
@@ -43,12 +57,17 @@ func NewFaultRules() *FaultRules {
 
 // Set registers or replaces a fault rule for the given token and pattern.
 func (fr *FaultRules) Set(token, pattern string, statusCode int, body string, offset, times int, bodyContains string) {
-	fr.set(token, pattern, statusCode, body, offset, times, false, bodyContains)
+	fr.set(token, pattern, statusCode, body, offset, times, false, bodyContains, "")
 }
 
 // SetAfterHandler is like Set, but the handler runs first so its effect is kept.
 func (fr *FaultRules) SetAfterHandler(token, pattern string, statusCode int, body string, offset, times int, bodyContains string) {
-	fr.set(token, pattern, statusCode, body, offset, times, true, bodyContains)
+	fr.set(token, pattern, statusCode, body, offset, times, true, bodyContains, "")
+}
+
+// SetCut registers a rule that cuts the connection instead of answering.
+func (fr *FaultRules) SetCut(token, pattern string, cut FaultCut, offset, times int, afterHandler bool, bodyContains string) {
+	fr.set(token, pattern, 0, "", offset, times, afterHandler || cut == FaultTruncate, bodyContains, cut)
 }
 
 // compileRequestPattern turns a "METHOD /path" pattern, in which "*" matches within a path segment
@@ -67,7 +86,7 @@ func compileRequestPattern(pattern string) *regexp.Regexp {
 	return regexp.MustCompile("^" + wildcards.Replace(escapedPattern) + "$")
 }
 
-func (fr *FaultRules) set(token, pattern string, statusCode int, body string, offset, times int, afterHandler bool, bodyContains string) {
+func (fr *FaultRules) set(token, pattern string, statusCode int, body string, offset, times int, afterHandler bool, bodyContains string, cut FaultCut) {
 	matcher := compileRequestPattern(pattern)
 
 	fr.mu.Lock()
@@ -76,6 +95,7 @@ func (fr *FaultRules) set(token, pattern string, statusCode int, body string, of
 		StatusCode:   statusCode,
 		Body:         body,
 		AfterHandler: afterHandler,
+		Cut:          cut,
 		offset:       offset,
 		times:        times,
 		pattern:      matcher,
@@ -135,11 +155,18 @@ func faultEndpointHandler(fr *FaultRules) HandlerFunc {
 			Times        int    `json:"times"`
 			AfterHandler bool   `json:"after_handler"`
 			BodyContains string `json:"body_contains"`
+			Cut          string `json:"cut"`
 		}
 		if err := json.Unmarshal(req.Body, &body); err != nil {
 			return Response{StatusCode: 400, Body: map[string]string{"error": err.Error()}}
 		}
-		if body.AfterHandler {
+		if body.Cut != "" {
+			cut := FaultCut(body.Cut)
+			if cut != FaultReset && cut != FaultTruncate {
+				return Response{StatusCode: 400, Body: map[string]string{"error": "unknown cut: " + body.Cut}}
+			}
+			fr.SetCut(req.Token, body.Pattern, cut, body.Offset, body.Times, body.AfterHandler, body.BodyContains)
+		} else if body.AfterHandler {
 			fr.SetAfterHandler(req.Token, body.Pattern, body.StatusCode, body.Body, body.Offset, body.Times, body.BodyContains)
 		} else {
 			fr.Set(req.Token, body.Pattern, body.StatusCode, body.Body, body.Offset, body.Times, body.BodyContains)
