@@ -8,12 +8,3 @@ hello.txt
 >>> print_requests.py --get //dbfs/list --del-field headers --del-field q --oneline
 {"method": "GET", "path": "/api/2.0/dbfs/list"}
 {"method": "GET", "path": "/api/2.0/dbfs/list"}
-
-=== A get-status whose connection is reset after the handler ran is retried
-
->>> [CLI] fs cat dbfs:/tmp/fs-read-cut-retried-[UNIQUE_NAME]/hello.txt
-hello
-
->>> print_requests.py --get //dbfs/get-status --del-field headers --del-field q --oneline
-{"method": "GET", "path": "/api/2.0/dbfs/get-status"}
-{"method": "GET", "path": "/api/2.0/dbfs/get-status"}

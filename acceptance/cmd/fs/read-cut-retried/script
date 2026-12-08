@@ -17,10 +17,3 @@ title "A list whose body is cut halfway is retried"
 fault.py "GET /api/2.0/dbfs/list" truncate 0 1
 trace $CLI fs ls ${DBFS}
 trace print_requests.py --get //dbfs/list --del-field headers --del-field q --oneline
-
-# A reset before the response arrives is retried by the SDK, which retries
-# "connection reset by peer" itself.
-title "A get-status whose connection is reset after the handler ran is retried"
-fault.py --after-handler "GET /api/2.0/dbfs/get-status" reset 0 1
-trace $CLI fs cat ${DBFS}/hello.txt
-trace print_requests.py --get //dbfs/get-status --del-field headers --del-field q --oneline

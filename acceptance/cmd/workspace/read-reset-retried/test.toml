@@ -1,0 +1,5 @@
+RecordRequests = true
+SuppressLines.warn_retry = ""
+# On Windows a reset reads as "An existing connection was forcibly closed by the remote host",
+# which the SDK does not retry: it matches "connection reset by peer" only.
+GOOS.windows = false
