@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/databricks/cli/libs/diag"
+	"github.com/databricks/cli/libs/httptransport"
 	"github.com/databricks/cli/libs/log"
 	"github.com/databricks/cli/libs/logdiag"
 	"github.com/databricks/cli/libs/retry"
@@ -156,7 +157,7 @@ func isUncertainCreateError(ctx context.Context, err error) bool {
 		// Match the status, not apierr.ErrCancelled: a mapped error_code takes precedence over it.
 		return apiErr.StatusCode == retry.StatusCanceled
 	}
-	return retry.IsHTTP2StreamReset(err)
+	return httptransport.IsStreamError(err)
 }
 
 // isUncertainRead reports whether the lookup after a failed create is worth repeating.

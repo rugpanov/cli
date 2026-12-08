@@ -9,6 +9,7 @@ import (
 
 	"github.com/databricks/cli/bundle/env"
 	"github.com/databricks/cli/libs/atomicfile"
+	"github.com/databricks/cli/libs/httptransport"
 	"github.com/databricks/cli/libs/log"
 	"github.com/databricks/cli/libs/logdiag"
 	"github.com/databricks/cli/libs/retry"
@@ -127,7 +128,7 @@ func errorClass(err error) string {
 		return errorClassUser
 	}
 	if retry.IsInactivityTimeout(err) || retry.IsConnectionLost(err) ||
-		retry.IsHTTP2StreamReset(err) || retry.IsTransientReadTransport(err) {
+		httptransport.IsStreamError(err) || retry.IsTransientReadTransport(err) {
 		return errorClassService
 	}
 	return errorClassUser

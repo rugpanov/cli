@@ -14,7 +14,6 @@ import (
 
 	"github.com/databricks/cli/libs/diag"
 	"github.com/databricks/cli/libs/env"
-	"github.com/databricks/cli/libs/httptransport"
 	"github.com/databricks/cli/libs/log"
 	"github.com/databricks/databricks-sdk-go/apierr"
 )
@@ -123,11 +122,6 @@ func IsTransientReadTransport(err error) bool {
 	return slices.ContainsFunc(transientReadMessages, func(m string) bool {
 		return strings.Contains(err.Error(), m)
 	})
-}
-
-// IsHTTP2StreamReset matches net/http's unexported http2StreamError.
-func IsHTTP2StreamReset(err error) bool {
-	return httptransport.IsStreamError(err)
 }
 
 // StatusCanceled is the non-standard status the API returns with CANCELLED when the backend
