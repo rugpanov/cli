@@ -3,6 +3,7 @@ package testserver_test
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"net/http"
 	"sync/atomic"
 	"testing"
@@ -141,19 +142,63 @@ func TestServerFaultAfterHandlerKeepsTheHandlersEffect(t *testing.T) {
 	assert.Equal(t, int32(1), calls.Load())
 }
 
-func TestFaultRulesCut(t *testing.T) {
-	fr := testserver.NewFaultRules()
-	fr.SetCut("tok", "GET /foo", testserver.FaultTruncate, 0, 1, false, "")
-	fr.SetCut("tok", "GET /bar", testserver.FaultReset, 0, 1, false, "")
+// setFault registers a fault rule on server for the test's token through /__testserver/fault.
+func setFault(t *testing.T, server *testserver.Server, rule map[string]any) *http.Response {
+	body, err := json.Marshal(rule)
+	require.NoError(t, err)
+	req, err := http.NewRequest(http.MethodPost, server.URL+"/__testserver/fault", bytes.NewReader(body))
+	require.NoError(t, err)
+	req.Header.Set("Authorization", "Bearer dbapi-fault-test")
+	resp, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	resp.Body.Close()
+	return resp
+}
 
-	truncate := fr.Check("GET", "/foo", "tok", nil)
-	require.NotNil(t, truncate)
-	assert.Equal(t, testserver.FaultTruncate, truncate.Cut)
-	// The handler's response is what gets cut, so the handler runs.
-	assert.True(t, truncate.AfterHandler)
+func TestServerFaultTruncateCutsTheHandlersBody(t *testing.T) {
+	var calls atomic.Int32
+	server := testserver.New(t)
+	server.Handle("GET", "/item", func(req testserver.Request) any {
+		calls.Add(1)
+		return map[string]string{"name": "a long enough name"}
+	})
+	resp := setFault(t, server, map[string]any{
+		"pattern":  "GET /item",
+		"offset":   0,
+		"times":    1,
+		"truncate": true,
+	})
+	require.Equal(t, 200, resp.StatusCode)
 
-	reset := fr.Check("GET", "/bar", "tok", nil)
-	require.NotNil(t, reset)
-	assert.Equal(t, testserver.FaultReset, reset.Cut)
-	assert.False(t, reset.AfterHandler)
+	get := func() (*http.Response, []byte, error) {
+		req, err := http.NewRequest(http.MethodGet, server.URL+"/item", nil)
+		require.NoError(t, err)
+		req.Header.Set("Authorization", "Bearer dbapi-fault-test")
+		resp, err := http.DefaultClient.Do(req)
+		require.NoError(t, err)
+		defer resp.Body.Close()
+		body, err := io.ReadAll(resp.Body)
+		return resp, body, err
+	}
+
+	cut, body, err := get()
+	assert.Equal(t, 200, cut.StatusCode)
+	require.ErrorIs(t, err, io.ErrUnexpectedEOF)
+	assert.NotEmpty(t, body)
+	assert.Equal(t, int32(1), calls.Load())
+
+	// The rule fired once: the next read gets the whole body.
+	_, body, err = get()
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"name": "a long enough name"}`, string(body))
+}
+
+func TestServerFaultTruncateRejectsHEAD(t *testing.T) {
+	server := testserver.New(t)
+	resp := setFault(t, server, map[string]any{
+		"pattern":  "HEAD /item",
+		"times":    1,
+		"truncate": true,
+	})
+	assert.Equal(t, 400, resp.StatusCode)
 }

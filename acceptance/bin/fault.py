@@ -9,11 +9,9 @@ Usage: fault.py [--after-handler] [--body-contains SUBSTR] PATTERN STATUS_CODE O
   PATTERN     HTTP method and path; * matches within one path segment, ** spans /,
               e.g. "POST /api/2.0/bundle/deployments/*/versions/*/complete"
               or "PATCH /api/2.0/bundle/**"
-  STATUS_CODE HTTP status code to return, e.g. 504, or how to cut the connection instead:
-              reset     close it with a TCP reset, without an answer (with
-                        --after-handler, after the handler ran)
-              truncate  send the handler's response with its body cut halfway, so
-                        the client reads "unexpected EOF"
+  STATUS_CODE HTTP status code to return, e.g. 504, or "truncate" to send the
+              handler's response with its body cut halfway, so the client reads
+              "unexpected EOF" (the handler runs; not for HEAD, which has no body)
   OFFSET      number of requests to let through before fault starts
   TIMES       number of times to return the fault response
   ERROR_CODE  optional error_code for the response body, e.g.
@@ -53,9 +51,17 @@ if len(args) not in (4, 5):
     )
     sys.exit(1)
 
-cuts = ("reset", "truncate")
-cut = args[1] if args[1] in cuts else ""
-pattern, status_code, offset, times = args[0], 0 if cut else int(args[1]), int(args[2]), int(args[3])
+truncate = args[1] == "truncate"
+if truncate and (after_handler or len(args) == 5):
+    print(
+        f"{sys.argv[0]}: truncate sends the handler's response, so it takes no --after-handler or ERROR_CODE",
+        file=sys.stderr,
+    )
+    sys.exit(1)
+if not truncate and not args[1].isdigit():
+    print(f"{sys.argv[0]}: STATUS_CODE must be a number or truncate, got {args[1]!r}", file=sys.stderr)
+    sys.exit(1)
+pattern, status_code, offset, times = args[0], 0 if truncate else int(args[1]), int(args[2]), int(args[3])
 error_code = args[4] if len(args) == 5 else "INJECTED"
 body = json.dumps({"error_code": error_code, "message": "Fault injected by test."})
 
@@ -68,7 +74,7 @@ data = json.dumps(
         "times": times,
         "after_handler": after_handler,
         "body_contains": body_contains,
-        "cut": cut,
+        "truncate": truncate,
     }
 ).encode()
 

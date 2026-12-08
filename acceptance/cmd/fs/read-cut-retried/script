@@ -4,13 +4,11 @@ DBFS="dbfs:/tmp/fs-read-cut-retried-${UNIQUE_NAME}"
 
 cleanup() {
   $CLI fs rm -r ${DBFS} 2>/dev/null || true
-  rm -f hello.txt
 }
 trap cleanup EXIT
 
-echo hello > hello.txt
 $CLI fs mkdir ${DBFS}
-$CLI fs cp hello.txt ${DBFS}/hello.txt > /dev/null
+$CLI fs cp hello.txt ${DBFS}/hello.txt > LOG.cp
 rm -f "$OUT_REQUESTS"
 
 title "A list whose body is cut halfway is retried"

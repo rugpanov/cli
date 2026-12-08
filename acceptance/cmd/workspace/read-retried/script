@@ -7,7 +7,6 @@ for status in 500 502 504; do
     trace print_requests.py --get //clusters/list --del-field headers --oneline
 done
 
-# Resets are in read-reset-retried, which does not run on Windows.
 title "A GET whose body is cut halfway once is retried"
 fault.py "GET /api/2.1/clusters/list" truncate 0 1
 trace $CLI clusters list

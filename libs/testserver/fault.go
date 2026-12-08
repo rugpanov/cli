@@ -3,6 +3,7 @@ package testserver
 import (
 	"bytes"
 	"encoding/json"
+	"net/http"
 	"regexp"
 	"strings"
 	"sync"
@@ -29,20 +30,10 @@ type FaultRule struct {
 	// single file's upload is by matching its multipart "path" form field.
 	bodyContains string
 
-	// Cut, if set, cuts the connection instead of answering with StatusCode and Body.
-	Cut FaultCut
+	// Truncate sends the handler's response with its body cut halfway instead of answering with
+	// StatusCode and Body.
+	Truncate bool
 }
-
-// FaultCut is how a fault rule cuts the connection.
-type FaultCut string
-
-const (
-	// FaultReset closes the connection with a TCP reset, without an answer.
-	FaultReset FaultCut = "reset"
-	// FaultTruncate sends the handler's response with its body cut halfway and closes the
-	// connection. The handler always runs, since its response is what gets cut.
-	FaultTruncate FaultCut = "truncate"
-)
 
 // FaultRules holds the active fault injection rules for a test server.
 type FaultRules struct {
@@ -57,17 +48,18 @@ func NewFaultRules() *FaultRules {
 
 // Set registers or replaces a fault rule for the given token and pattern.
 func (fr *FaultRules) Set(token, pattern string, statusCode int, body string, offset, times int, bodyContains string) {
-	fr.set(token, pattern, statusCode, body, offset, times, false, bodyContains, "")
+	fr.set(token, pattern, statusCode, body, offset, times, false, bodyContains, false)
 }
 
 // SetAfterHandler is like Set, but the handler runs first so its effect is kept.
 func (fr *FaultRules) SetAfterHandler(token, pattern string, statusCode int, body string, offset, times int, bodyContains string) {
-	fr.set(token, pattern, statusCode, body, offset, times, true, bodyContains, "")
+	fr.set(token, pattern, statusCode, body, offset, times, true, bodyContains, false)
 }
 
-// SetCut registers a rule that cuts the connection instead of answering.
-func (fr *FaultRules) SetCut(token, pattern string, cut FaultCut, offset, times int, afterHandler bool, bodyContains string) {
-	fr.set(token, pattern, 0, "", offset, times, afterHandler || cut == FaultTruncate, bodyContains, cut)
+// SetTruncate registers a rule that sends the handler's response with its body cut halfway, so
+// the client reads "unexpected EOF". The handler runs, since its response is what gets cut.
+func (fr *FaultRules) SetTruncate(token, pattern string, offset, times int, bodyContains string) {
+	fr.set(token, pattern, 0, "", offset, times, true, bodyContains, true)
 }
 
 // compileRequestPattern turns a "METHOD /path" pattern, in which "*" matches within a path segment
@@ -86,7 +78,7 @@ func compileRequestPattern(pattern string) *regexp.Regexp {
 	return regexp.MustCompile("^" + wildcards.Replace(escapedPattern) + "$")
 }
 
-func (fr *FaultRules) set(token, pattern string, statusCode int, body string, offset, times int, afterHandler bool, bodyContains string, cut FaultCut) {
+func (fr *FaultRules) set(token, pattern string, statusCode int, body string, offset, times int, afterHandler bool, bodyContains string, truncate bool) {
 	matcher := compileRequestPattern(pattern)
 
 	fr.mu.Lock()
@@ -95,7 +87,7 @@ func (fr *FaultRules) set(token, pattern string, statusCode int, body string, of
 		StatusCode:   statusCode,
 		Body:         body,
 		AfterHandler: afterHandler,
-		Cut:          cut,
+		Truncate:     truncate,
 		offset:       offset,
 		times:        times,
 		pattern:      matcher,
@@ -155,17 +147,17 @@ func faultEndpointHandler(fr *FaultRules) HandlerFunc {
 			Times        int    `json:"times"`
 			AfterHandler bool   `json:"after_handler"`
 			BodyContains string `json:"body_contains"`
-			Cut          string `json:"cut"`
+			Truncate     bool   `json:"truncate"`
 		}
 		if err := json.Unmarshal(req.Body, &body); err != nil {
 			return Response{StatusCode: 400, Body: map[string]string{"error": err.Error()}}
 		}
-		if body.Cut != "" {
-			cut := FaultCut(body.Cut)
-			if cut != FaultReset && cut != FaultTruncate {
-				return Response{StatusCode: 400, Body: map[string]string{"error": "unknown cut: " + body.Cut}}
+		if body.Truncate {
+			// A HEAD response has no body to cut: the client would not notice.
+			if strings.HasPrefix(body.Pattern, http.MethodHead+" ") {
+				return Response{StatusCode: 400, Body: map[string]string{"error": "truncate needs a response body, which HEAD has none of"}}
 			}
-			fr.SetCut(req.Token, body.Pattern, cut, body.Offset, body.Times, body.AfterHandler, body.BodyContains)
+			fr.SetTruncate(req.Token, body.Pattern, body.Offset, body.Times, body.BodyContains)
 		} else if body.AfterHandler {
 			fr.SetAfterHandler(req.Token, body.Pattern, body.StatusCode, body.Body, body.Offset, body.Times, body.BodyContains)
 		} else {

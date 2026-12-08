@@ -400,7 +400,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, handler HandlerFu
 		}
 	}
 
-	if fault != nil && fault.Cut == "" {
+	if fault != nil && !fault.Truncate {
 		resp = EncodedResponse{
 			StatusCode: fault.StatusCode,
 			Body:       []byte(fault.Body),
@@ -414,9 +414,12 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, handler HandlerFu
 		s.sendHookRequest(r.Context(), token, hook)
 	}
 
-	if fault != nil && fault.Cut != "" {
-		if err := cutConnection(w, fault.Cut, resp); err != nil {
-			s.t.Errorf("Failed to cut the connection: %s", err)
+	if fault != nil && fault.Truncate {
+		if s.ResponseCallback != nil {
+			s.ResponseCallback(&request, &resp)
+		}
+		if err := writeTruncated(w, resp); err != nil {
+			s.t.Errorf("Failed to write a truncated response: %s", err)
 		}
 		return
 	}
