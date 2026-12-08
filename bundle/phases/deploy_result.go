@@ -105,7 +105,8 @@ func expandCauses(causes []error) []error {
 // network failures too. When in doubt it says USER, because the runner shows the customer the
 // message of a USER failure and hides a SERVICE one. 501 is USER: the API is not enabled in the
 // workspace, which the customer can act on. A logdiag.UserError is USER too.
-// REQUEST_LIMIT_EXCEEDED at 429 is USER because the customer must address the quota.
+// REQUEST_LIMIT_EXCEEDED at 429 is USER because the customer must address the quota. This exception
+// applies only to classic SDK errors; core API errors expose the code only in the HTTP body.
 func errorClass(err error) string {
 	if err == nil {
 		return errorClassUser

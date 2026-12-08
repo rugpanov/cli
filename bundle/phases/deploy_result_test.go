@@ -129,6 +129,11 @@ func TestErrorClass(t *testing.T) {
 			want: errorClassService,
 		},
 		{
+			name: "build output quoting stream reset",
+			err:  logdiag.UserError{Err: fmt.Errorf("build failed artifact, error: %w, output: %s", errors.New("exit status 1"), "stream error: stream ID 7; INTERNAL_ERROR; received from peer")},
+			want: errorClassUser,
+		},
+		{
 			name: "unexpected EOF",
 			err:  &url.Error{Op: "Get", URL: "https://host.test", Err: errors.New("unexpected EOF")},
 			want: errorClassService,
