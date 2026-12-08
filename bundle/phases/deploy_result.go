@@ -120,7 +120,7 @@ func errorClass(err error) string {
 				return errorClassUser
 			}
 		}
-		if status == 499 || retry.IsServiceStatus(status) {
+		if status == retry.StatusCanceled || retry.IsServiceStatus(status) {
 			return errorClassService
 		}
 		return errorClassUser

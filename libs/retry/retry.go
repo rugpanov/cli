@@ -130,7 +130,13 @@ func IsHTTP2StreamReset(err error) bool {
 	return httptransport.IsStreamError(err)
 }
 
-// IsServiceStatus reports HTTP statuses that can indicate a transient service failure.
+// StatusCanceled is the non-standard status the API returns with CANCELLED when the backend
+// cancels its own handling of a request.
+const StatusCanceled = 499
+
+// IsServiceStatus reports HTTP statuses that can indicate a transient service failure. Unlike
+// IsTransient, which only adds retries the SDK doesn't do, it includes 429 (the SDK retries it
+// itself) and excludes 501 (the API is not enabled in the workspace).
 func IsServiceStatus(status int) bool {
 	return status == http.StatusRequestTimeout || status == http.StatusTooManyRequests ||
 		(status >= http.StatusInternalServerError && status != http.StatusNotImplemented)

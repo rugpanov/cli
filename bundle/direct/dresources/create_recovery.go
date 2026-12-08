@@ -154,13 +154,10 @@ func isUncertainCreateError(ctx context.Context, err error) bool {
 	}
 	if apiErr, ok := errors.AsType[*apierr.APIError](err); ok {
 		// Match the status, not apierr.ErrCancelled: a mapped error_code takes precedence over it.
-		return apiErr.StatusCode == statusCanceled
+		return apiErr.StatusCode == retry.StatusCanceled
 	}
 	return retry.IsHTTP2StreamReset(err)
 }
-
-// statusCanceled is the non-standard status the API uses for CANCELLED.
-const statusCanceled = 499
 
 // isUncertainRead reports whether the lookup after a failed create is worth repeating.
 func isUncertainRead(ctx context.Context, err error) bool {
