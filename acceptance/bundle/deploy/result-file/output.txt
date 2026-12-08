@@ -2,6 +2,7 @@
 === A deploy that succeeds writes an empty result
 
 >>> [CLI] bundle deploy
+Bundle "result-file" path: /Workspace/Users/[USERNAME]/.bundle/result-file/default
 Uploading bundle files to /Workspace/Users/[USERNAME]/.bundle/result-file/default/files...
 Created jobs.foo
 Files: 1 uploaded, 0 deleted
@@ -13,6 +14,7 @@ Resources: 1 created, 0 changed, 0 deleted, 0 unchanged
 === A deploy that fails because the service does is SERVICE
 
 >>> musterr [CLI] bundle deploy -t outage
+Bundle "result-file" path: /Workspace/Users/[USERNAME]/.bundle/result-file/outage
 Uploading bundle files to /Workspace/Users/[USERNAME]/.bundle/result-file/outage/files...
 Error: cannot create resources.jobs.foo: Fault injected by test. (500 INTERNAL_ERROR)
 
@@ -47,6 +49,7 @@ Files: 0 uploaded, 0 deleted
 === A job skipped because its dependency failed is SERVICE
 
 >>> musterr [CLI] bundle deploy -t dependent
+Bundle "result-file" path: /Workspace/Users/[USERNAME]/.bundle/result-file/dependent
 Uploading bundle files to /Workspace/Users/[USERNAME]/.bundle/result-file/dependent/files...
 Error: cannot create resources.jobs.foo: Fault injected by test. (500 INTERNAL_ERROR)
 
