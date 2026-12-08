@@ -24,6 +24,7 @@ the test that registers it, even when tests share a server.
 import json
 import os
 import sys
+import urllib.error
 import urllib.request
 
 host = os.environ.get("DATABRICKS_HOST", "")
@@ -84,4 +85,8 @@ req = urllib.request.Request(
     headers={"Content-Type": "application/json", "Authorization": f"Bearer {token}"},
     method="POST",
 )
-urllib.request.urlopen(req)
+try:
+    urllib.request.urlopen(req)
+except urllib.error.HTTPError as e:
+    print(f"{sys.argv[0]}: {e}: {e.read().decode()}", file=sys.stderr)
+    sys.exit(1)

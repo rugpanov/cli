@@ -415,6 +415,11 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, handler HandlerFu
 	}
 
 	if fault != nil && fault.Truncate {
+		// The client reads no body for HEAD, 204 or 304, so cutting it would go unnoticed and use up
+		// the rule.
+		if r.Method == http.MethodHead || len(resp.Body) == 0 {
+			s.t.Errorf("truncate fault on %s %s: the response has no body to cut", r.Method, r.URL.Path)
+		}
 		if s.ResponseCallback != nil {
 			s.ResponseCallback(&request, &resp)
 		}

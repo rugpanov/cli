@@ -3,7 +3,7 @@
 DBFS="dbfs:/tmp/fs-read-cut-retried-${UNIQUE_NAME}"
 
 cleanup() {
-  $CLI fs rm -r ${DBFS} 2>/dev/null || true
+  $CLI fs rm -r ${DBFS} 2> LOG.cleanup || true
 }
 trap cleanup EXIT
 

@@ -3,7 +3,6 @@ package testserver
 import (
 	"bytes"
 	"encoding/json"
-	"net/http"
 	"regexp"
 	"strings"
 	"sync"
@@ -153,10 +152,6 @@ func faultEndpointHandler(fr *FaultRules) HandlerFunc {
 			return Response{StatusCode: 400, Body: map[string]string{"error": err.Error()}}
 		}
 		if body.Truncate {
-			// A HEAD response has no body to cut: the client would not notice.
-			if strings.HasPrefix(body.Pattern, http.MethodHead+" ") {
-				return Response{StatusCode: 400, Body: map[string]string{"error": "truncate needs a response body, which HEAD has none of"}}
-			}
 			fr.SetTruncate(req.Token, body.Pattern, body.Offset, body.Times, body.BodyContains)
 		} else if body.AfterHandler {
 			fr.SetAfterHandler(req.Token, body.Pattern, body.StatusCode, body.Body, body.Offset, body.Times, body.BodyContains)

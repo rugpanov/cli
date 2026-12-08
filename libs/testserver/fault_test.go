@@ -3,6 +3,7 @@ package testserver_test
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"sync/atomic"
@@ -194,11 +195,35 @@ func TestServerFaultTruncateCutsTheHandlersBody(t *testing.T) {
 	assert.JSONEq(t, `{"name": "a long enough name"}`, string(body))
 }
 
-func TestServerFaultTruncateRejectsHEAD(t *testing.T) {
-	server := testserver.New(t)
-	assert.Equal(t, 400, setFault(t, server, map[string]any{
-		"pattern":  "HEAD /item",
+// recordingT records the errors the test server reports, so a test can check them without failing.
+type recordingT struct {
+	*testing.T
+	errors []string
+}
+
+func (r *recordingT) Errorf(format string, args ...any) {
+	r.errors = append(r.errors, fmt.Sprintf(format, args...))
+}
+
+func TestServerFaultTruncateFailsTheTestWithoutABody(t *testing.T) {
+	rt := &recordingT{T: t}
+	server := testserver.New(rt)
+	server.Handle("HEAD", "/item", func(req testserver.Request) any {
+		return map[string]string{"name": "a"}
+	})
+	// A wildcard method matches HEAD too, which has no body to cut.
+	require.Equal(t, 200, setFault(t, server, map[string]any{
+		"pattern":  "* /item",
 		"times":    1,
 		"truncate": true,
 	}))
+
+	req, err := http.NewRequest(http.MethodHead, server.URL+"/item", nil)
+	require.NoError(t, err)
+	req.Header.Set("Authorization", "Bearer dbapi-fault-test")
+	resp, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	resp.Body.Close()
+
+	assert.Equal(t, []string{"truncate fault on HEAD /item: the response has no body to cut"}, rt.errors)
 }
