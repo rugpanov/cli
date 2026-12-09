@@ -32,8 +32,10 @@ type deployResult struct {
 // WriteDeployResultOnExit writes how the deploy ended to the file named by
 // DATABRICKS_AUTO_DEPLOY_RESULT_FILE: {} on success, otherwise the failure's class. The caller defers
 // it, so it also runs while a panic unwinds; it reports a panic as SERVICE, because a panic is a CLI
-// bug rather than a problem with the bundle, and then re-panics. A missing file means the deploy
-// never got far enough to write it. retErr points at the command's error. Cancellation at the
+// bug rather than a problem with the bundle, and then re-panics. A missing file means the CLI did
+// not reach this writer or could not write the file (for example a flag error, a killed process, a
+// direct-engine worker panic, or an unwritable path), so the runner should treat a failed exit with
+// no file as unknown. retErr points at the command's error. Cancellation at the
 // approval prompt writes {} because it returns without error; non-interactive runners cannot reach it.
 func WriteDeployResultOnExit(ctx context.Context, retErr *error) {
 	path, _ := env.AutoDeployResultFile(ctx)
