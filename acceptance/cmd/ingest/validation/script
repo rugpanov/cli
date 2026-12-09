@@ -1,0 +1,43 @@
+sethome "./home"
+envsubst < "./home/.databrickscfg.tmpl" > "./home/.databrickscfg"
+# Credentials come only from the profiles.
+unset DATABRICKS_HOST DATABRICKS_TOKEN
+
+ENDPOINT="https://900800700600.zerobus.us-west-2.cloud.databricks.com"
+ROW='{"id": 1, "name": "alice"}'
+
+title "a profile that is not OAuth M2M is refused"
+musterr trace $CLI ingest main.default.events --json "$ROW" --profile my-workspace
+printf '\nExit code: %s\n' "$MUSTERR_EXIT_CODE"
+
+title "the endpoint can't be built for a host outside the public clouds"
+musterr trace $CLI ingest main.default.events --json "$ROW" --profile SERVICE_PRINCIPAL --region us-west-2
+printf '\nExit code: %s\n' "$MUSTERR_EXIT_CODE"
+
+title "--endpoint and --region together"
+musterr trace $CLI ingest main.default.events --json "$ROW" --profile SERVICE_PRINCIPAL --endpoint "$ENDPOINT" --region us-west-2
+printf '\nExit code: %s\n' "$MUSTERR_EXIT_CODE"
+
+title "a malformed region"
+musterr trace $CLI ingest main.default.events --json "$ROW" --profile SERVICE_PRINCIPAL --region "US West 2"
+printf '\nExit code: %s\n' "$MUSTERR_EXIT_CODE"
+
+title "an endpoint without a workspace ID"
+musterr trace $CLI ingest main.default.events --json "$ROW" --profile SERVICE_PRINCIPAL --endpoint https://zerobus.example.com
+printf '\nExit code: %s\n' "$MUSTERR_EXIT_CODE"
+
+title "an endpoint of another workspace"
+musterr trace $CLI ingest main.default.events --json "$ROW" --profile SERVICE_PRINCIPAL --endpoint https://1234.zerobus.us-west-2.cloud.databricks.com
+printf '\nExit code: %s\n' "$MUSTERR_EXIT_CODE"
+
+title "a record that is not a JSON object"
+musterr trace $CLI ingest main.default.events --json '[{"id": 1}, 2]' --profile SERVICE_PRINCIPAL --endpoint "$ENDPOINT"
+printf '\nExit code: %s\n' "$MUSTERR_EXIT_CODE"
+
+title "invalid JSON"
+musterr trace $CLI ingest main.default.events --json '{"id": 1' --profile SERVICE_PRINCIPAL --endpoint "$ENDPOINT"
+printf '\nExit code: %s\n' "$MUSTERR_EXIT_CODE"
+
+title "no records"
+musterr trace $CLI ingest main.default.events --json '[]' --profile SERVICE_PRINCIPAL --endpoint "$ENDPOINT"
+printf '\nExit code: %s\n' "$MUSTERR_EXIT_CODE"

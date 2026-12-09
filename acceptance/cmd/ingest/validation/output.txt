@@ -1,0 +1,71 @@
+
+=== a profile that is not OAuth M2M is refused
+
+>>> [CLI] ingest main.default.events --json {"id": 1, "name": "alice"} --profile my-workspace
+Error: databricks ingest supports only OAuth M2M (service principal) profiles for now, and profile my-workspace uses pat. User logins (databricks auth login) are not supported yet. Add a profile with a service principal that has USE CATALOG, USE SCHEMA, SELECT and MODIFY on the table to ~/.databrickscfg, and pass it with --profile SERVICE_PRINCIPAL:
+
+  [SERVICE_PRINCIPAL]
+  host          = [DATABRICKS_URL]
+  workspace_id  = [WORKSPACE_ID]
+  client_id     = <client-id>
+  client_secret = <client-secret>
+
+See https://docs.databricks.com/aws/en/dev-tools/cli/authentication#oauth-machine-to-machine-m2m-authentication
+
+Exit code: 11
+
+=== the endpoint can't be built for a host outside the public clouds
+
+>>> [CLI] ingest main.default.events --json {"id": 1, "name": "alice"} --profile SERVICE_PRINCIPAL --region us-west-2
+Error: the workspace host 127.0.0.1 is not in a public Databricks cloud (for example GovCloud). The Zerobus endpoint of such workspaces can't be built from the region, so --region and zerobus_region don't help: pass the full endpoint with --endpoint, or set zerobus_endpoint in the profile
+
+Exit code: 10
+
+=== --endpoint and --region together
+
+>>> [CLI] ingest main.default.events --json {"id": 1, "name": "alice"} --profile SERVICE_PRINCIPAL --endpoint https://[WORKSPACE_ID].zerobus.us-west-2.cloud.databricks.com --region us-west-2
+Error: pass either --endpoint (the full Zerobus endpoint) or --region (the CLI builds the endpoint from it), not both
+
+Exit code: 10
+
+=== a malformed region
+
+>>> [CLI] ingest main.default.events --json {"id": 1, "name": "alice"} --profile SERVICE_PRINCIPAL --region US West 2
+Error: the region "US West 2" (from --region) is not a cloud region name such as us-west-2 (AWS), westeurope (Azure) or us-east1 (GCP). Fix the region, or pass the full endpoint with --endpoint
+
+Exit code: 10
+
+=== an endpoint without a workspace ID
+
+>>> [CLI] ingest main.default.events --json {"id": 1, "name": "alice"} --profile SERVICE_PRINCIPAL --endpoint https://zerobus.example.com
+Error: the Zerobus endpoint https://zerobus.example.com (from --endpoint) doesn't start with a workspace ID. The format is https://<workspace-id>.zerobus.<region>.<cloud domain>, and workspaces with private networking or in a non-public cloud such as GovCloud have their own endpoint. If you are not sure of the endpoint, remove it and pass only the region with --region
+
+Exit code: 10
+
+=== an endpoint of another workspace
+
+>>> [CLI] ingest main.default.events --json {"id": 1, "name": "alice"} --profile SERVICE_PRINCIPAL --endpoint https://1234.zerobus.us-west-2.cloud.databricks.com
+Error: the Zerobus endpoint https://1234.zerobus.us-west-2.cloud.databricks.com (from --endpoint) is for workspace 1234, but the profile is for workspace [WORKSPACE_ID]. Use the endpoint of the profile's workspace, or the profile of the endpoint's workspace
+
+Exit code: 10
+
+=== a record that is not a JSON object
+
+>>> [CLI] ingest main.default.events --json [{"id": 1}, 2] --profile SERVICE_PRINCIPAL --endpoint https://[WORKSPACE_ID].zerobus.us-west-2.cloud.databricks.com
+Error: record 2 is not a JSON object
+
+Exit code: 15
+
+=== invalid JSON
+
+>>> [CLI] ingest main.default.events --json {"id": 1 --profile SERVICE_PRINCIPAL --endpoint https://[WORKSPACE_ID].zerobus.us-west-2.cloud.databricks.com
+Error: record 1 is not valid JSON: unexpected EOF
+
+Exit code: 15
+
+=== no records
+
+>>> [CLI] ingest main.default.events --json [] --profile SERVICE_PRINCIPAL --endpoint https://[WORKSPACE_ID].zerobus.us-west-2.cloud.databricks.com
+Error: no records to ingest
+
+Exit code: 15
