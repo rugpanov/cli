@@ -29,10 +29,7 @@ Resources: 1 created, 0 changed, 0 deleted, 0 unchanged
 >>> [CLI] clusters delete [UUID]
 "TERMINATED"
 
->>> [CLI] bundle plan
-update clusters.mycluster
-  lifecycle.started: true → true (remote: false)
-
+>>> [CLI] bundle plan -q
 Plan: 0 to add, 1 to change, 0 to delete, 0 unchanged
 
 === Deploy fixes the drift: cluster restarted
