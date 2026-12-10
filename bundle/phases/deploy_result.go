@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"path/filepath"
 
@@ -104,8 +105,9 @@ func expandCauses(causes []error) []error {
 }
 
 // errorClass reports SERVICE for API 5xx, 499, 429 or 408 errors, SDK inactivity timeouts, and
-// specific HTTP/2 and transport failures. Other errors are USER because a wrong host, proxy or certificate can cause
-// network failures too. When in doubt it says USER, because the runner shows the customer the
+// specific HTTP/2 and transport failures, and unexpected EOF while reading a response
+// body. Other errors are USER because a wrong host, proxy or certificate can cause network
+// failures too. When in doubt it says USER, because the runner shows the customer the
 // message of a USER failure and hides a SERVICE one. 501 is USER: the API is not enabled in the
 // workspace, which the customer can act on. A logdiag.UserError is USER too.
 // REQUEST_LIMIT_EXCEEDED at 429 is USER because the customer must address the quota. This exception
@@ -129,7 +131,7 @@ func errorClass(err error) string {
 		}
 		return errorClassUser
 	}
-	if retry.IsInactivityTimeout(err) || retry.IsConnectionLost(err) ||
+	if errors.Is(err, io.ErrUnexpectedEOF) || retry.IsInactivityTimeout(err) || retry.IsConnectionLost(err) ||
 		httptransport.IsStreamError(err) || retry.IsTransientReadTransport(err) {
 		return errorClassService
 	}

@@ -3,6 +3,7 @@ package phases
 import (
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -61,6 +62,11 @@ func TestErrorClass(t *testing.T) {
 		{
 			name: "user error over a conflict's server error",
 			err:  fmt.Errorf("resources.schemas.foo: %w", logdiag.UserError{Err: &apierr.APIError{StatusCode: 504}}),
+			want: errorClassUser,
+		},
+		{
+			name: "user error over unexpected EOF",
+			err:  logdiag.UserError{Err: fmt.Errorf("response body: %w", io.ErrUnexpectedEOF)},
 			want: errorClassUser,
 		},
 		{
@@ -132,6 +138,11 @@ func TestErrorClass(t *testing.T) {
 			name: "build output quoting stream reset",
 			err:  logdiag.UserError{Err: fmt.Errorf("build failed artifact, error: %w, output: %s", errors.New("exit status 1"), "stream error: stream ID 7; INTERNAL_ERROR; received from peer")},
 			want: errorClassUser,
+		},
+		{
+			name: "unexpected EOF reading response body",
+			err:  fmt.Errorf("response body: %w", io.ErrUnexpectedEOF),
+			want: errorClassService,
 		},
 		{
 			name: "unexpected EOF",
