@@ -24,3 +24,6 @@ trace $CLI air logs --help
 
 title "cancel help"
 trace $CLI air cancel --help
+
+title "ssh help: hidden from air --help, documented and marked experimental here"
+trace $CLI air ssh --help
